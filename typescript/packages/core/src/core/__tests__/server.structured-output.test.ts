@@ -119,6 +119,49 @@ describe('tool results that advertise an output schema', () => {
         expect(result.content).toEqual([{ type: 'text', text: JSON.stringify({ count: 2 }, null, 2) }]);
     });
 
+    it('reads the structured content back from a complete CallToolResult with an output schema', async () => {
+        const server = new NitroStackServer({ name: 'test', version: '1.0.0' });
+        const payload = { count: 3 };
+        const tool = {
+            name: 'report-result',
+            outputSchema: z.object({ count: z.number() }),
+            execute: jest.fn().mockImplementation(async () => ({
+                content: [{ type: 'text', text: JSON.stringify(payload) }]
+            })),
+            hasComponent: () => false,
+            getComponent: () => undefined,
+            toMcpTool: () => ({ name: 'report-result' } as any)
+        };
+        server.tool(tool as any);
+        const callTool = await callToolHandler(server);
+
+        const result = await callTool({ params: { name: 'report-result', arguments: {} } });
+
+        expect(result.structuredContent).toEqual(payload);
+        expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(payload) }]);
+    });
+
+    it('leaves a complete CallToolResult with a non-JSON text block as the tool returned it', async () => {
+        const server = new NitroStackServer({ name: 'test', version: '1.0.0' });
+        const tool = {
+            name: 'report-text',
+            outputSchema: z.object({ count: z.number() }),
+            execute: jest.fn().mockImplementation(async () => ({
+                content: [{ type: 'text', text: 'count: 3' }]
+            })),
+            hasComponent: () => false,
+            getComponent: () => undefined,
+            toMcpTool: () => ({ name: 'report-text' } as any)
+        };
+        server.tool(tool as any);
+        const callTool = await callToolHandler(server);
+
+        const result = await callTool({ params: { name: 'report-text', arguments: {} } });
+
+        expect(result.structuredContent).toBeUndefined();
+        expect(result.content).toEqual([{ type: 'text', text: 'count: 3' }]);
+    });
+
     it('leaves a tool without an output schema and no component alone', async () => {
         const server = new NitroStackServer({ name: 'test', version: '1.0.0' });
         const tool = {

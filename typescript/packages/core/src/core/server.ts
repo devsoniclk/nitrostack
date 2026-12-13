@@ -1401,6 +1401,28 @@ export class NitroStackServer {
           response.structuredContent = result as JsonValue;
         }
 
+        // The same requirement applies to a tool that builds the whole
+        // CallToolResult itself: a client validates the result against the
+        // advertised schema, so a complete result with no structuredContent
+        // fails even though the tool returned one. A conforming result carries
+        // the serialized JSON in its text block (MCP asks for that block when
+        // structured content is returned), so that JSON is read back. A text
+        // block that is not JSON cannot be turned into schema-conforming
+        // content here, and the result is left exactly as the tool returned it.
+        if (
+          isCallToolResult &&
+          tool.outputSchema &&
+          response.structuredContent === undefined &&
+          response.content.length === 1 &&
+          response.content[0]?.type === 'text'
+        ) {
+          try {
+            response.structuredContent = JSON.parse(response.content[0].text) as JsonValue;
+          } catch {
+            // Not JSON: nothing can be derived from it here.
+          }
+        }
+
         return response;
       } catch (error) {
         this.stats.errors++;
